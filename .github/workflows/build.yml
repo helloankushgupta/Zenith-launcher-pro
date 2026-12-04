@@ -1,0 +1,56 @@
+name: Build Zenith Launcher Pro
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unpack the project file
+        run: |
+          zipfile=$(ls *.zip 2>/dev/null | head -n1 || true)
+          txtfile=$(ls *project*.txt 2>/dev/null | head -n1 || true)
+          if [ -n "$zipfile" ]; then
+            unzip -q "$zipfile" -d proj
+          elif [ -n "$txtfile" ]; then
+            base64 -d "$txtfile" > project_decoded.zip
+            unzip -q project_decoded.zip -d proj
+          else
+            echo "No project zip or project txt found in the repository" && exit 1
+          fi
+          if [ ! -f proj/settings.gradle.kts ]; then
+            inner=$(dirname "$(find proj -maxdepth 3 -name settings.gradle.kts | head -n1)")
+            mv "$inner" proj_inner && rm -rf proj && mv proj_inner proj
+          fi
+          ls proj
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+
+      - name: Build release APK
+        working-directory: proj
+        run: gradle :app:assembleRelease --no-daemon --stacktrace
+
+      - name: Name the APK
+        run: |
+          mkdir -p out
+          cp proj/app/build/outputs/apk/release/*.apk "out/Zenith-Launcher-Pro.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Zenith-Launcher-Pro
+          path: out/Zenith-Launcher-Pro.apk
