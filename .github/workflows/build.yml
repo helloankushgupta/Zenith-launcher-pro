@@ -1,4 +1,4 @@
-name: Build Zenith Launcher Pro
+name: Build Zenith Launcher Pro (signed debug APK)
 
 on:
   push:
@@ -43,12 +43,14 @@ jobs:
 
       - name: Build release APK
         working-directory: proj
-        run: gradle :app:assembleRelease --no-daemon --stacktrace
+        run: gradle :app:assembleDebug --no-daemon --stacktrace
 
       - name: Name the APK
         run: |
           mkdir -p out
-          cp proj/app/build/outputs/apk/release/*.apk "out/Zenith-Launcher-Pro.apk"
+          apk=proj/app/build/outputs/apk/debug/app-debug.apk
+          if [ ! -f "$apk" ]; then echo "APK not found" && ls -R proj/app/build/outputs/apk && exit 1; fi
+          cp "$apk" out/Zenith-Launcher-Pro.apk
 
       - uses: actions/upload-artifact@v4
         with:
